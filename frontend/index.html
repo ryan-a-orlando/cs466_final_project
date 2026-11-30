@@ -1,0 +1,1686 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sequence Alignment Visualizer</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f5f7fa;
+            --surface: #ffffff;
+            --surface-secondary: #f1f3f5;
+            --text: #212529;
+            --muted: #6c757d;
+            --border: #dee2e6;
+            --input-bg: #ffffff;
+            --input-text: #212529;
+            --table-bg: #ffffff;
+            --table-header: #e9ecef;
+            --hover: #e9ecef;
+            --accent: #0d6efd;
+        }
+
+        [data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #15191e;
+            --surface: #21262d;
+            --surface-secondary: #2b3139;
+            --text: #e6edf3;
+            --muted: #adb5bd;
+            --border: #49515a;
+            --input-bg: #2b3139;
+            --input-text: #e6edf3;
+            --table-bg: #21262d;
+            --table-header: #343b44;
+            --hover: #343b44;
+            --accent: #6ea8fe;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .app-container {
+            max-width: 1500px;
+            margin: auto;
+            padding: 24px;
+        }
+
+        .app-card {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .app-card h5,
+        .app-card h6 {
+            color: var(--text);
+        }
+
+        .form-label {
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .form-control,
+        .form-select {
+            background-color: var(--input-bg);
+            color: var(--input-text);
+            border-color: var(--border);
+        }
+
+        .form-control:focus,
+        .form-select:focus {
+            background-color: var(--input-bg);
+            color: var(--input-text);
+        }
+
+        .form-control::placeholder {
+            color: var(--muted);
+        }
+
+        textarea {
+            font-family: monospace;
+        }
+
+        .text-muted {
+            color: var(--muted) !important;
+        }
+
+        .btn-outline-secondary {
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .btn-outline-secondary:hover {
+            background: var(--hover);
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .theme-button {
+            min-width: 80px;
+        }
+
+        .section-title {
+            font-weight: 650;
+            margin-bottom: 15px;
+        }
+
+        .sequence-input {
+            font-family: monospace;
+            letter-spacing: 1px;
+        }
+
+        .matrix-wrapper {
+            overflow-x: auto;
+            max-width: 100%;
+        }
+
+        table.matrix {
+            border-collapse: collapse;
+            width: max-content;
+            min-width: 100%;
+            margin-bottom: 0;
+            color: var(--text);
+        }
+
+        table.matrix th,
+        table.matrix td {
+            border: 1px solid var(--border);
+            text-align: center;
+            vertical-align: middle;
+            min-width: 48px;
+            height: 42px;
+            padding: 5px;
+            background-color: var(--table-bg) !important;
+            color: var(--text) !important;
+        }
+
+        table.matrix th {
+            background-color: var(--table-header) !important;
+            font-weight: 650;
+        }
+
+        table.matrix td input {
+            width: 48px;
+            min-width: 40px;
+            text-align: center;
+            padding: 3px;
+            border: none;
+            outline: none;
+            background: transparent;
+            color: var(--text);
+        }
+
+        table.matrix td input:focus {
+            outline: 2px solid var(--accent);
+            border-radius: 3px;
+        }
+
+        table.matrix .row-label {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: var(--table-header) !important;
+        }
+
+        table.matrix .corner-cell {
+            position: sticky;
+            left: 0;
+            z-index: 2;
+        }
+
+        .dp-cell {
+            position: relative;
+            min-width: 66px !important;
+            height: 58px !important;
+            padding: 3px !important;
+        }
+
+        .dp-score {
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .dp-arrow {
+            display: block;
+            font-size: 17px;
+            line-height: 1.2;
+            font-family: "Segoe UI Symbol", "Arial Unicode MS", sans-serif;
+            font-variant-emoji: text;
+        }
+
+        .dp-origin {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .dp-clickable {
+            cursor: pointer;
+        }
+
+        .dp-clickable:hover {
+            background-color: var(--hover) !important;
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
+
+        .dp-selected {
+            background-color: rgba(13, 110, 253, 0.18) !important;
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
+
+        .dp-zero {
+            color: var(--muted) !important;
+        }
+
+        .alignment-result {
+            font-family: monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: var(--surface-secondary);
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .result-item {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: var(--surface-secondary);
+        }
+
+        .result-item pre {
+            color: var(--text);
+            margin-bottom: 0;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .status-message {
+            white-space: pre-wrap;
+        }
+
+        .small-heading {
+            font-size: 0.9rem;
+            font-weight: 650;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .badge-soft {
+            background: var(--surface-secondary);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .table-caption {
+            color: var(--muted);
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        .divider {
+            border-top: 1px solid var(--border);
+            margin: 20px 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .app-container {
+                padding: 12px;
+            }
+
+            .app-card {
+                padding: 14px;
+            }
+
+            table.matrix th,
+            table.matrix td {
+                min-width: 42px;
+            }
+
+            .dp-cell {
+                min-width: 58px !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="app-container">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="mb-1">Sequence Alignment Visualizer</h2>
+            <div class="text-muted">
+                Global, fitting, and local sequence alignment
+            </div>
+        </div>
+
+        <button
+            class="btn btn-outline-secondary theme-button"
+            id="themeButton"
+            onclick="toggleTheme()"
+        >
+            Dark
+        </button>
+    </div>
+
+    <!-- SEQUENCE INPUT -->
+    <div class="app-card">
+        <h5 class="section-title">Sequences</h5>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="shortSequence">
+                    Short sequence
+                </label>
+                <textarea
+                    class="form-control sequence-input"
+                    id="shortSequence"
+                    rows="3"
+                    placeholder="Enter short sequence"
+                >AGGGTCCCAAGCT</textarea>
+            </div>
+
+            <div class="col-md-6">
+                <label class="form-label" for="referenceSequence">
+                    Reference sequence
+                </label>
+                <textarea
+                    class="form-control sequence-input"
+                    id="referenceSequence"
+                    rows="3"
+                    placeholder="Enter reference sequence"
+                >AGGTCGTACCCGATATGGCTAAAAAAACGTGATGCTGA</textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- ALPHABET -->
+    <div class="app-card">
+        <h5 class="section-title">Alphabet</h5>
+
+        <div class="row g-2 align-items-end">
+            <div class="col-lg-7">
+                <label class="form-label" for="alphabetInput">
+                    Allowed characters
+                </label>
+
+                <input
+                    class="form-control"
+                    id="alphabetInput"
+                    value="A,C,T,G"
+                    placeholder="A,C,T,G or ABCDEFG..."
+                >
+
+                <div class="form-text text-muted">
+                    Enter comma-separated characters or a continuous string.
+                    The gap character (-) is added automatically.
+                </div>
+            </div>
+
+            <div class="col-lg-5 d-flex flex-wrap gap-2">
+                <button
+                    class="btn btn-outline-primary"
+                    onclick="setAlphabet('ATCG')"
+                >
+                    ATCG
+                </button>
+
+                <button
+                    class="btn btn-outline-primary"
+                    onclick="setAlphabet('ABCDEFGHIJKLMNOPQRSTUVWXYZ')"
+                >
+                    A–Z
+                </button>
+
+                <button
+                    class="btn btn-primary"
+                    onclick="updateAlphabet()"
+                >
+                    Apply
+                </button>
+            </div>
+        </div>
+
+        <div id="alphabetStatus" class="small mt-2 status-message"></div>
+    </div>
+
+    <!-- SCORING MATRIX -->
+    <div class="app-card">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="section-title mb-0">Scoring matrix</h5>
+
+            <button
+                class="btn btn-sm btn-outline-secondary"
+                onclick="resetScoringMatrix()"
+            >
+                Reset defaults
+            </button>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <label class="form-label" for="matchScore">Match score</label>
+                <input
+                    type="number"
+                    class="form-control"
+                    id="matchScore"
+                    value="1"
+                    onchange="generateScoringMatrix()"
+                >
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label" for="mismatchScore">Mismatch score</label>
+                <input
+                    type="number"
+                    class="form-control"
+                    id="mismatchScore"
+                    value="-1"
+                    onchange="generateScoringMatrix()"
+                >
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label" for="gapScore">Gap score</label>
+                <input
+                    type="number"
+                    class="form-control"
+                    id="gapScore"
+                    value="-1"
+                    onchange="generateScoringMatrix()"
+                >
+            </div>
+        </div>
+
+        <div class="matrix-wrapper">
+            <table class="matrix" id="scoringMatrix"></table>
+        </div>
+
+        <div class="divider"></div>
+
+        <h6 class="mb-2">Custom scoring JSON</h6>
+
+        <textarea
+            class="form-control mb-2"
+            id="customScoringJSON"
+            rows="8"
+            placeholder="Paste a nested scoring dictionary here..."
+        ></textarea>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button
+                class="btn btn-outline-primary"
+                onclick="applyCustomScoring()"
+            >
+                Apply custom JSON
+            </button>
+
+            <button
+                class="btn btn-outline-secondary"
+                onclick="fillScoringFromCurrent()"
+            >
+                Copy current matrix to JSON
+            </button>
+
+            <button
+                class="btn btn-outline-secondary"
+                onclick="clearCustomScoring()"
+            >
+                Clear JSON
+            </button>
+        </div>
+
+        <div id="scoringStatus" class="small mt-2 status-message"></div>
+    </div>
+
+    <!-- ALIGNMENT BUTTONS -->
+    <div class="app-card">
+        <h5 class="section-title">Run alignment</h5>
+
+        <div class="d-flex flex-wrap gap-2">
+            <button
+                class="btn btn-primary"
+                onclick="runAlignment('global')"
+                id="globalButton"
+            >
+                Global alignment
+            </button>
+
+            <button
+                class="btn btn-success"
+                onclick="runAlignment('fitting')"
+                id="fittingButton"
+            >
+                Fitting alignment
+            </button>
+
+            <button
+                class="btn btn-warning"
+                onclick="runAlignment('local')"
+                id="localButton"
+            >
+                Local alignment
+            </button>
+        </div>
+
+        <div id="mainStatus" class="mt-3 status-message"></div>
+    </div>
+
+    <!-- MAIN RESULT -->
+    <div class="app-card hidden" id="mainResultCard">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="section-title mb-0">Alignment result</h5>
+
+            <button
+                class="btn btn-outline-secondary btn-sm"
+                onclick="openComparisonWindow()"
+            >
+                Open comparison window
+            </button>
+        </div>
+
+        <div class="row g-3 my-2">
+            <div class="col-md-4">
+                <div class="small-heading">Algorithm</div>
+                <div id="resultAlgorithm" class="fw-semibold"></div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="small-heading">Score</div>
+                <div id="resultScore" class="fw-semibold"></div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="small-heading">Additional information</div>
+                <div id="resultExtra" class="fw-semibold"></div>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h6>Alignment(s)</h6>
+        <div id="alignmentResults"></div>
+    </div>
+
+    <!-- DP MATRIX -->
+    <div class="app-card hidden" id="dpCard">
+        <h5 class="section-title">DP matrix and traceback</h5>
+
+        <p class="text-muted mb-3">
+            <strong>Click any eligible cell</strong> in the DP matrix to view the
+            corresponding traceback alignment.
+        </p>
+
+        <p class="text-muted mb-3">
+            Each cell shows its DP score and traceback direction.
+            Click an eligible cell to request a traceback from that position.
+        </p>
+
+        <div class="d-flex flex-wrap gap-3 mb-3 small">
+            <span><strong>↖</strong> Top-left</span>
+            <span><strong>↑</strong> Up</span>
+            <span><strong>←</strong> Left</span>
+            <span><strong>■</strong> Origin</span>
+        </div>
+
+        <div class="matrix-wrapper">
+            <table class="matrix" id="dpMatrix"></table>
+        </div>
+
+        <div class="table-caption" id="dpCaption"></div>
+    </div>
+
+    <!-- TRACEBACK RESULTS -->
+    <div class="app-card hidden" id="tracebackCard">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="section-title mb-0">Additional traceback results</h5>
+
+            <button
+                class="btn btn-sm btn-outline-secondary"
+                onclick="clearTracebackResults()"
+            >
+                Clear results
+            </button>
+        </div>
+
+        <div id="tracebackResults" class="mt-3"></div>
+    </div>
+
+</div>
+
+<script>
+    // =========================================================
+    // CONFIGURATION
+    // =========================================================
+
+    const BASE_URL = "http://localhost:8080";
+
+    const ARROW_TOPLEFT = "\u2196\uFE0E";
+    const ARROW_UP = "\u2191";
+    const ARROW_LEFT = "\u2190";
+
+    // Unicode U+25A0: ■
+    // This is character 254 in the CP437 character set.
+    const ORIGIN_SYMBOL = "\u25A0";
+
+    let currentTheme = localStorage.getItem("alignmentTheme") || "light";
+
+    let currentAlgorithm = null;
+    let currentResponse = null;
+
+    let currentSigma = [];
+    let currentScoring = {};
+
+    let tracebackCounter = 0;
+    let tracebackHistory = [];
+
+    // =========================================================
+    // THEME
+    // =========================================================
+
+    function applyTheme(theme) {
+        currentTheme = theme;
+
+        document.documentElement.setAttribute("data-theme", theme);
+
+        localStorage.setItem("alignmentTheme", theme);
+
+        document.getElementById("themeButton").textContent =
+            theme === "dark" ? "Light" : "Dark";
+    }
+
+    function toggleTheme() {
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+    }
+
+    // =========================================================
+    // GENERAL HELPERS
+    // =========================================================
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, function(char) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[char];
+        });
+    }
+
+    function showMessage(elementId, message, type = "info") {
+        const element = document.getElementById(elementId);
+
+        element.className = "mt-2 status-message";
+
+        if (type === "error") {
+            element.classList.add("text-danger");
+        } else if (type === "success") {
+            element.classList.add("text-success");
+        } else {
+            element.classList.add("text-muted");
+        }
+
+        element.textContent = message;
+    }
+
+    function getSequences() {
+        const short = document.getElementById("shortSequence").value.trim();
+        const reference = document.getElementById("referenceSequence").value.trim();
+
+        if (!short || !reference) {
+            throw new Error("Both sequences must be provided.");
+        }
+
+        return { short, reference };
+    }
+
+    // =========================================================
+    // ALPHABET
+    // =========================================================
+
+    function getSigma() {
+        const raw = document.getElementById("alphabetInput").value.trim();
+
+        if (!raw) {
+            throw new Error("Alphabet cannot be empty.");
+        }
+
+        let sigma;
+
+        if (raw.includes(",")) {
+            sigma = raw.split(",").map(x => x.trim());
+        } else {
+            sigma = [...raw];
+        }
+
+        if (sigma.some(x => x.length !== 1)) {
+            throw new Error("Every alphabet symbol must be exactly one character.");
+        }
+
+        if (sigma.includes("-")) {
+            throw new Error("Do not include '-'. The gap character is added automatically.");
+        }
+
+        if (new Set(sigma).size !== sigma.length) {
+            throw new Error("The alphabet contains duplicate characters.");
+        }
+
+        if (sigma.length === 0) {
+            throw new Error("Alphabet cannot be empty.");
+        }
+
+        return sigma;
+    }
+
+    function setAlphabet(value) {
+        document.getElementById("alphabetInput").value = [...value].join(",");
+        updateAlphabet();
+    }
+
+    function updateAlphabet() {
+        try {
+            currentSigma = getSigma();
+
+            generateScoringMatrix();
+
+            showMessage(
+                "alphabetStatus",
+                `Alphabet updated: ${currentSigma.join(", ")}`,
+                "success"
+            );
+        } catch (error) {
+            showMessage("alphabetStatus", error.message, "error");
+        }
+    }
+
+    // =========================================================
+    // SCORING MATRIX
+    // =========================================================
+
+    function getNumberInput(id, fallback) {
+        const value = Number(document.getElementById(id).value);
+
+        return Number.isFinite(value) ? value : fallback;
+    }
+
+    function generateScoringMatrix() {
+        const sigma = getSigma();
+        const symbols = [...sigma, "-"];
+
+        const match = getNumberInput("matchScore", 1);
+        const mismatch = getNumberInput("mismatchScore", -1);
+        const gap = getNumberInput("gapScore", -1);
+
+        const table = document.getElementById("scoringMatrix");
+
+        let html = "<thead><tr><th class='corner-cell'></th>";
+
+        for (const col of symbols) {
+            html += `<th>${escapeHTML(col)}</th>`;
+        }
+
+        html += "</tr></thead><tbody>";
+
+        for (const row of symbols) {
+            html += `<tr><th class="row-label">${escapeHTML(row)}</th>`;
+
+            for (const col of symbols) {
+                let value;
+
+                if (row === "-" && col === "-") {
+                    value = 0;
+                } else if (row === "-" || col === "-") {
+                    value = gap;
+                } else if (row === col) {
+                    value = match;
+                } else {
+                    value = mismatch;
+                }
+
+                html += `
+                    <td>
+                        <input
+                            type="number"
+                            data-row="${escapeHTML(row)}"
+                            data-col="${escapeHTML(col)}"
+                            value="${value}"
+                        >
+                    </td>
+                `;
+            }
+
+            html += "</tr>";
+        }
+
+        html += "</tbody>";
+
+        table.innerHTML = html;
+
+        currentSigma = sigma;
+
+        currentScoring = getScoring();
+    }
+
+    function getScoring() {
+        const sigma = getSigma();
+        const symbols = [...sigma, "-"];
+
+        const scoring = {};
+
+        for (const row of symbols) {
+            scoring[row] = {};
+
+            for (const col of symbols) {
+                const input = document.querySelector(
+                    `#scoringMatrix input[data-row="${CSS.escape(row)}"][data-col="${CSS.escape(col)}"]`
+                );
+
+                if (!input) {
+                    throw new Error(`Missing scoring value for ${row}, ${col}.`);
+                }
+
+                const value = Number(input.value);
+
+                if (!Number.isFinite(value)) {
+                    throw new Error(`Invalid scoring value for ${row}, ${col}.`);
+                }
+
+                scoring[row][col] = value;
+            }
+        }
+
+        currentScoring = scoring;
+
+        return scoring;
+    }
+
+    function resetScoringMatrix() {
+        generateScoringMatrix();
+
+        showMessage(
+            "scoringStatus",
+            "Scoring matrix reset to the default values.",
+            "success"
+        );
+    }
+
+    // =========================================================
+    // CUSTOM SCORING JSON
+    // =========================================================
+
+    function applyCustomScoring() {
+        try {
+            const parsed = JSON.parse(
+                document.getElementById("customScoringJSON").value
+            );
+
+            const sigma = getSigma();
+            const symbols = [...sigma, "-"];
+
+            for (const row of symbols) {
+                if (
+                    !parsed[row] ||
+                    typeof parsed[row] !== "object"
+                ) {
+                    throw new Error(`Missing row '${row}' in scoring JSON.`);
+                }
+
+                for (const col of symbols) {
+                    if (
+                        parsed[row][col] === undefined ||
+                        !Number.isFinite(Number(parsed[row][col]))
+                    ) {
+                        throw new Error(
+                            `Missing or invalid scoring value for '${row}', '${col}'.`
+                        );
+                    }
+                }
+            }
+
+            generateScoringMatrix();
+
+            for (const row of symbols) {
+                for (const col of symbols) {
+                    const input = document.querySelector(
+                        `#scoringMatrix input[data-row="${CSS.escape(row)}"][data-col="${CSS.escape(col)}"]`
+                    );
+
+                    input.value = Number(parsed[row][col]);
+                }
+            }
+
+            currentScoring = getScoring();
+
+            showMessage(
+                "scoringStatus",
+                "Custom scoring matrix applied successfully.",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage("scoringStatus", error.message, "error");
+        }
+    }
+
+    function fillScoringFromCurrent() {
+        try {
+            const scoring = getScoring();
+
+            document.getElementById("customScoringJSON").value =
+                JSON.stringify(scoring, null, 4);
+
+            showMessage(
+                "scoringStatus",
+                "Current scoring matrix copied to JSON.",
+                "success"
+            );
+
+        } catch (error) {
+            showMessage("scoringStatus", error.message, "error");
+        }
+    }
+
+    function clearCustomScoring() {
+        document.getElementById("customScoringJSON").value = "";
+
+        showMessage("scoringStatus", "JSON editor cleared.");
+    }
+
+    // =========================================================
+    // API HELPERS
+    // =========================================================
+
+    async function postJSON(endpoint, payload) {
+        const response = await fetch(`${BASE_URL}${endpoint}`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        let data;
+
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error(`Server returned an invalid response (${response.status}).`);
+        }
+
+        if (!response.ok) {
+            const detail = data.detail || `HTTP ${response.status}`;
+
+            throw new Error(
+                typeof detail === "string"
+                    ? detail
+                    : JSON.stringify(detail)
+            );
+        }
+
+        return data;
+    }
+
+    function buildPayload() {
+        const sequences = getSequences();
+        const sigma = getSigma();
+        const scoring = getScoring();
+
+        return {
+            short: sequences.short,
+            reference: sequences.reference,
+            sigma: sigma,
+            scoring: scoring
+        };
+    }
+
+    // =========================================================
+    // ALIGNMENT RESPONSE NORMALIZATION
+    // =========================================================
+
+    function normalizeAlignments(data) {
+        if (Array.isArray(data.alignments)) {
+            return data.alignments;
+        }
+
+        if (Array.isArray(data.alignment)) {
+            return data.alignment;
+        }
+
+        if (
+            data.alignment !== undefined &&
+            data.alignment !== null
+        ) {
+            return [data.alignment];
+        }
+
+        return [];
+    }
+
+    function getMatrix(data) {
+        return data.dp_matrix || data.matrix || data.M || [];
+    }
+
+    function getPointerMatrix(data) {
+        return data.pointers || data.pointer_matrix || [];
+    }
+
+    // =========================================================
+    // RUN ALIGNMENT
+    // =========================================================
+
+    async function runAlignment(algorithm) {
+        const buttonIds = [
+            "globalButton",
+            "fittingButton",
+            "localButton"
+        ];
+
+        buttonIds.forEach(id => {
+            document.getElementById(id).disabled = true;
+        });
+
+        showMessage(
+            "mainStatus",
+            `Running ${algorithm} alignment...`
+        );
+
+        try {
+            const payload = buildPayload();
+
+            const data = await postJSON(
+                `/align/${algorithm}`,
+                payload
+            );
+
+            currentAlgorithm = algorithm;
+            currentResponse = data;
+
+            tracebackHistory = [];
+            tracebackCounter = 0;
+
+            document.getElementById("tracebackResults").innerHTML = "";
+            document.getElementById("tracebackCard").classList.add("hidden");
+
+            displayMainAlignment(data);
+            displayDPMatrix(data);
+
+            document.getElementById("mainResultCard").classList.remove("hidden");
+            document.getElementById("dpCard").classList.remove("hidden");
+
+            showMessage(
+                "mainStatus",
+                `${algorithm.charAt(0).toUpperCase() + algorithm.slice(1)} alignment completed.`,
+                "success"
+            );
+
+        } catch (error) {
+            showMessage("mainStatus", error.message, "error");
+        } finally {
+            buttonIds.forEach(id => {
+                document.getElementById(id).disabled = false;
+            });
+        }
+    }
+
+    // =========================================================
+    // DISPLAY MAIN ALIGNMENT
+    // =========================================================
+
+    function displayMainAlignment(data) {
+        const algorithm = data.algorithm || currentAlgorithm;
+        const alignments = normalizeAlignments(data);
+
+        document.getElementById("resultAlgorithm").textContent =
+            algorithm || "Unknown";
+
+        document.getElementById("resultScore").textContent =
+            data.score ?? "N/A";
+
+        let extra = "";
+
+        if (algorithm === "fitting" && data.optimal_j !== undefined) {
+            extra = `Optimal endpoint j = ${data.optimal_j}`;
+        }
+
+        if (algorithm === "local" && Array.isArray(data.init_positions)) {
+            extra = `${data.init_positions.length} starting position(s)`;
+        }
+
+        document.getElementById("resultExtra").textContent =
+            extra || "—";
+
+        const container = document.getElementById("alignmentResults");
+
+        if (alignments.length === 0) {
+            container.innerHTML = `
+                <div class="text-muted">No alignment returned.</div>
+            `;
+            return;
+        }
+
+        container.innerHTML = alignments.map((alignment, index) => `
+            <div class="result-item">
+                <div class="small-heading mb-2">
+                    Alignment ${index + 1}
+                </div>
+                <pre>${escapeHTML(alignment)}</pre>
+            </div>
+        `).join("");
+    }
+
+    // =========================================================
+    // POINTER PARSING
+    // =========================================================
+
+    function pointerToArrow(pointer) {
+        if (pointer === null || pointer === undefined) {
+            return "";
+        }
+
+        if (Array.isArray(pointer)) {
+            return pointer.map(pointerToArrow).filter(Boolean).join(" ");
+        }
+
+        const value = String(pointer).trim().toUpperCase();
+
+        const mapping = {
+            "TL": ARROW_TOPLEFT,
+            "TOPLEFT": ARROW_TOPLEFT,
+            "↖": ARROW_TOPLEFT,
+
+            "UP": ARROW_UP,
+            "↑": ARROW_UP,
+
+            "LE": ARROW_LEFT,
+            "LEFT": ARROW_LEFT,
+            "←": ARROW_LEFT,
+
+            "_O": ORIGIN_SYMBOL,
+            "ORIGIN": ORIGIN_SYMBOL,
+            "■": ORIGIN_SYMBOL
+        };
+
+        if (mapping[value] !== undefined) {
+            return mapping[value] === ORIGIN_SYMBOL
+                ? `<span class="dp-origin">${ORIGIN_SYMBOL}</span>`
+                : mapping[value];
+        }
+
+        return escapeHTML(pointer);
+    }
+
+    function getCellPointer(pointerMatrix, i, j) {
+        if (!Array.isArray(pointerMatrix[i])) {
+            return "";
+        }
+
+        return pointerToArrow(pointerMatrix[i][j]);
+    }
+
+    // =========================================================
+    // DP MATRIX
+    // =========================================================
+
+    function canTracebackFrom(algorithm, i, j, score) {
+        if (algorithm === "global") {
+            return !(i === 0 && j === 0);
+        }
+
+        if (algorithm === "fitting") {
+            return i === getSequences().short.length;
+        }
+
+        if (algorithm === "local") {
+            return Number(score) > 0;
+        }
+
+        return false;
+    }
+
+    function displayDPMatrix(data) {
+        const matrix = getMatrix(data);
+        const pointerMatrix = getPointerMatrix(data);
+
+        const short = data.short;
+        const reference = data.reference;
+
+        if (
+            !Array.isArray(matrix) ||
+            !Array.isArray(pointerMatrix) ||
+            matrix.length === 0
+        ) {
+            document.getElementById("dpMatrix").innerHTML = "";
+            document.getElementById("dpCaption").textContent =
+                "No DP matrix was returned by the backend.";
+            return;
+        }
+
+        const algorithm = data.algorithm || currentAlgorithm;
+
+        let html = "<thead><tr><th></th><th>ε</th>";
+
+        for (const char of reference) {
+            html += `<th>${escapeHTML(char)}</th>`;
+        }
+
+        html += "</tr></thead><tbody>";
+
+        for (let i = 0; i < matrix.length; i++) {
+            const rowLabel = i === 0 ? "ε" : short[i - 1];
+
+            html += `
+                <tr>
+                    <th class="row-label">${escapeHTML(rowLabel)}</th>
+            `;
+
+            for (let j = 0; j < matrix[i].length; j++) {
+                const score = matrix[i][j];
+                const pointer = getCellPointer(pointerMatrix, i, j);
+
+                const clickable = canTracebackFrom(
+                    algorithm,
+                    i,
+                    j,
+                    score
+                );
+
+                const classes = [
+                    "dp-cell",
+                    clickable ? "dp-clickable" : "",
+                    Number(score) === 0 ? "dp-zero" : ""
+                ].filter(Boolean).join(" ");
+
+                const clickHandler = clickable
+                    ? `onclick="requestTraceback(${i}, ${j})"`
+                    : "";
+
+                html += `
+                    <td
+                        class="${classes}"
+                        ${clickHandler}
+                        title="${clickable ? "Click to request traceback" : ""}"
+                    >
+                        <span class="dp-score">${escapeHTML(score)}</span>
+                        <span class="dp-arrow">${pointer}</span>
+                    </td>
+                `;
+            }
+
+            html += "</tr>";
+        }
+
+        html += "</tbody>";
+
+        document.getElementById("dpMatrix").innerHTML = html;
+
+        document.getElementById("dpCaption").textContent =
+            `Matrix dimensions: ${matrix.length} × ${matrix[0].length}. ` +
+            `Algorithm: ${algorithm}.`;
+    }
+
+    // =========================================================
+    // TRACEBACK REQUESTS
+    // =========================================================
+
+    async function requestTraceback(i, j) {
+        if (!currentAlgorithm) {
+            return;
+        }
+
+        const cells = document.querySelectorAll("#dpMatrix td");
+
+        cells.forEach(cell => cell.classList.remove("dp-selected"));
+
+        const row = document.querySelectorAll("#dpMatrix tbody tr")[i];
+
+        if (row) {
+            const cell = row.querySelectorAll("td")[j];
+
+            if (cell) {
+                cell.classList.add("dp-selected");
+            }
+        }
+
+        try {
+            const payload = buildPayload();
+
+            payload.i = i;
+            payload.j = j;
+
+            const data = await postJSON(
+                `/align/${currentAlgorithm}/traceback`,
+                payload
+            );
+
+            displayTracebackResult(data);
+
+        } catch (error) {
+            showMessage("mainStatus", error.message, "error");
+        }
+    }
+
+    function displayTracebackResult(data) {
+        tracebackCounter++;
+
+        const algorithm = data.algorithm || currentAlgorithm;
+        const alignments = normalizeAlignments(data);
+
+        const item = {
+            id: tracebackCounter,
+            algorithm: algorithm,
+            i: data.i,
+            j: data.j,
+            score: data.score,
+            alignments: alignments
+        };
+
+        tracebackHistory.push(item);
+
+        const container = document.getElementById("tracebackResults");
+
+        let html = `
+            <div class="result-item">
+                <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                    <strong>
+                        Traceback ${item.id}
+                    </strong>
+
+                    <span class="badge badge-soft">
+                        ${escapeHTML(algorithm)}
+                        | i=${escapeHTML(item.i)}
+                        | j=${escapeHTML(item.j)}
+                        | score=${escapeHTML(item.score)}
+                    </span>
+                </div>
+        `;
+
+        if (alignments.length === 0) {
+            html += `<div class="text-muted">No traceback alignment returned.</div>`;
+        } else {
+            html += alignments.map((alignment, index) => `
+                <div class="mb-2">
+                    <div class="small-heading mb-1">
+                        Alignment ${index + 1}
+                    </div>
+                    <pre>${escapeHTML(alignment)}</pre>
+                </div>
+            `).join("");
+        }
+
+        html += "</div>";
+
+        container.insertAdjacentHTML("beforeend", html);
+
+        document.getElementById("tracebackCard").classList.remove("hidden");
+    }
+
+    function clearTracebackResults() {
+        tracebackHistory = [];
+        tracebackCounter = 0;
+
+        document.getElementById("tracebackResults").innerHTML = "";
+        document.getElementById("tracebackCard").classList.add("hidden");
+
+        document.querySelectorAll("#dpMatrix td").forEach(cell => {
+            cell.classList.remove("dp-selected");
+        });
+    }
+
+    // =========================================================
+    // COMPARISON WINDOW
+    // =========================================================
+
+    function openComparisonWindow() {
+        if (!currentResponse) {
+            alert("Run an alignment first.");
+            return;
+        }
+
+        const comparison = {
+            algorithm: currentResponse.algorithm || currentAlgorithm,
+            short: currentResponse.short,
+            reference: currentResponse.reference,
+            score: currentResponse.score,
+            alignments: normalizeAlignments(currentResponse),
+            tracebacks: tracebackHistory
+        };
+
+        const comparisonJSON = JSON.stringify(comparison);
+
+        const popup = window.open(
+            "",
+            "alignmentComparison",
+            "width=1100,height=800,resizable=yes,scrollbars=yes"
+        );
+
+        if (!popup) {
+            alert("The comparison window was blocked by the browser.");
+            return;
+        }
+
+        const safeJSON = comparisonJSON
+            .replace(/</g, "\\u003c")
+            .replace(/>/g, "\\u003e")
+            .replace(/&/g, "\\u0026");
+
+        popup.document.open();
+
+        popup.document.write(`
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+
+                <title>Alignment Comparison</title>
+
+                <link
+                    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+                    rel="stylesheet"
+                >
+
+                <style>
+                    :root {
+                        color-scheme: light;
+                        --bg: #f5f7fa;
+                        --surface: #ffffff;
+                        --text: #212529;
+                        --muted: #6c757d;
+                        --border: #dee2e6;
+                        --secondary: #f1f3f5;
+                    }
+
+                    [data-theme="dark"] {
+                        color-scheme: dark;
+                        --bg: #15191e;
+                        --surface: #21262d;
+                        --text: #e6edf3;
+                        --muted: #adb5bd;
+                        --border: #49515a;
+                        --secondary: #2b3139;
+                    }
+
+                    body {
+                        background: var(--bg);
+                        color: var(--text);
+                        padding: 24px;
+                    }
+
+                    .card-custom {
+                        background: var(--surface);
+                        color: var(--text);
+                        border: 1px solid var(--border);
+                        border-radius: 10px;
+                        padding: 18px;
+                        margin-bottom: 18px;
+                    }
+
+                    .text-muted {
+                        color: var(--muted) !important;
+                    }
+
+                    .alignment-result {
+                        background: var(--secondary);
+                        border: 1px solid var(--border);
+                        color: var(--text);
+                        border-radius: 8px;
+                        padding: 12px;
+                        margin-bottom: 10px;
+                    }
+
+                    pre {
+                        color: var(--text);
+                        white-space: pre-wrap;
+                        overflow-wrap: anywhere;
+                        margin: 0;
+                    }
+
+                    .theme-button {
+                        min-width: 80px;
+                    }
+                </style>
+            </head>
+
+            <body>
+                <div class="container-fluid">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                        <div>
+                            <h2>Alignment Comparison</h2>
+                            <div class="text-muted">
+                                Current alignment and requested tracebacks
+                            </div>
+                        </div>
+
+                        <button
+                            id="themeButton"
+                            class="btn btn-outline-secondary theme-button"
+                            onclick="toggleTheme()"
+                        >
+                            Dark
+                        </button>
+                    </div>
+
+                    <div id="comparisonContent"></div>
+                </div>
+
+                <script>
+                    const comparison = ${safeJSON};
+
+                    let theme = localStorage.getItem("alignmentTheme") || "light";
+
+                    function applyTheme(value) {
+                        theme = value;
+
+                        document.documentElement.setAttribute("data-theme", theme);
+
+                        localStorage.setItem("alignmentTheme", theme);
+
+                        document.getElementById("themeButton").textContent =
+                            theme === "dark" ? "Light" : "Dark";
+                    }
+
+                    function toggleTheme() {
+                        applyTheme(theme === "dark" ? "light" : "dark");
+                    }
+
+                    function escapeHTML(value) {
+                        return String(value ?? "").replace(/[&<>"']/g, function(char) {
+                            return {
+                                "&": "&amp;",
+                                "<": "&lt;",
+                                ">": "&gt;",
+                                '"': "&quot;",
+                                "'": "&#39;"
+                            }[char];
+                        });
+                    }
+
+                    function render() {
+                        const container = document.getElementById("comparisonContent");
+
+                        let html = "";
+
+                        html += \`
+                            <div class="card-custom">
+                                <h5>Alignment information</h5>
+
+                                <p>
+                                    <strong>Algorithm:</strong>
+                                    \${escapeHTML(comparison.algorithm)}
+                                </p>
+
+                                <p>
+                                    <strong>Score:</strong>
+                                    \${escapeHTML(comparison.score)}
+                                </p>
+
+                                <p>
+                                    <strong>Short sequence:</strong>
+                                    <code>\${escapeHTML(comparison.short)}</code>
+                                </p>
+
+                                <p class="mb-0">
+                                    <strong>Reference sequence:</strong>
+                                    <code>\${escapeHTML(comparison.reference)}</code>
+                                </p>
+                            </div>
+                        \`;
+
+                        html += \`
+                            <div class="card-custom">
+                                <h5>Main alignment(s)</h5>
+                        \`;
+
+                        if (comparison.alignments.length === 0) {
+                            html += '<div class="text-muted">No alignments.</div>';
+                        }
+
+                        comparison.alignments.forEach((alignment, index) => {
+                            html += \`
+                                <div class="alignment-result">
+                                    <div class="text-muted mb-2">
+                                        Alignment \${index + 1}
+                                    </div>
+                                    <pre>\${escapeHTML(alignment)}</pre>
+                                </div>
+                            \`;
+                        });
+
+                        html += "</div>";
+
+                        html += \`
+                            <div class="card-custom">
+                                <h5>Additional traceback results</h5>
+                        \`;
+
+                        if (comparison.tracebacks.length === 0) {
+                            html += '<div class="text-muted">No additional tracebacks requested.</div>';
+                        }
+
+                        comparison.tracebacks.forEach(item => {
+                            html += \`
+                                <div class="alignment-result">
+                                    <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
+                                        <strong>Traceback \${item.id}</strong>
+
+                                        <span class="text-muted">
+                                            \${escapeHTML(item.algorithm)}
+                                            | i=\${escapeHTML(item.i)}
+                                            | j=\${escapeHTML(item.j)}
+                                            | score=\${escapeHTML(item.score)}
+                                        </span>
+                                    </div>
+                            \`;
+
+                            item.alignments.forEach((alignment, index) => {
+                                html += \`
+                                    <div class="mb-2">
+                                        <div class="text-muted mb-1">
+                                            Alignment \${index + 1}
+                                        </div>
+                                        <pre>\${escapeHTML(alignment)}</pre>
+                                    </div>
+                                \`;
+                            });
+
+                            html += "</div>";
+                        });
+
+                        html += "</div>";
+
+                        container.innerHTML = html;
+                    }
+
+                    applyTheme(theme);
+                    render();
+                <\/script>
+            </body>
+            </html>
+        `);
+
+        popup.document.close();
+    }
+
+    // =========================================================
+    // INITIALIZATION
+    // =========================================================
+
+    applyTheme(currentTheme);
+
+    currentSigma = getSigma();
+
+    generateScoringMatrix();
+
+</script>
+
+</body>
+</html>
