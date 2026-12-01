@@ -8,7 +8,7 @@ UID: ryana8@illinois.edu
 
 ### Abstract
 
-A Proof-of-Concept esque project in demonstrating Global, Fitting and Local Alignment algorithms of sequences. Aims to help user understand the inner workings of the algorithms on a high level.
+A Proof-of-Concept esque project in demonstrating Global, Fitting and Local Alignment algorithms of sequences. Aims to help users understand the inner workings of the algorithms on a high level.
 
 ## Project
 
@@ -67,7 +67,7 @@ if __name__ == "__main__":
 
 ### Frontend
 
-No frameworks were used. Completely generate using free-version of ChatGPT.
+No frameworks were used. Completely generated using free-version of ChatGPT.
 
 #### File descriptions:
 
