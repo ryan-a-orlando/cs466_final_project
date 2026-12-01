@@ -5,8 +5,13 @@ LEFT = (0, -1)
 TOPLEFT = (-1, -1)
 ORIGIN = (0, 0)
 
-keys = ['A', 'C', 'T', 'G', '-']
+keys = ['A', 'C', 'T', 'G', 'U', '-']
 alphabets = list(string.ascii_uppercase)
+
+#------------------------------------------------------
+
+EMAIL = "ryana8@illinois.edu"
+max_length = 100
 
 #------------------------------------------------------
 

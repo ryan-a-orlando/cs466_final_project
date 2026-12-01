@@ -1,1 +1,1 @@
-# cs466_final_project
+# CS 466 - Fall 2026 - Final Project - DP Vis

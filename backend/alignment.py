@@ -173,6 +173,8 @@ def local_align(v, w, delta):
         init_positions: All endpoints with maximum score.
     """
 
+    print("\n==============\nLocal Alignment invoked\n==============\n")
+
     m = len(v)
     n = len(w)
 
