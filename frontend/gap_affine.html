@@ -1,0 +1,1233 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Affine Gap Alignment</title>
+
+<style>
+:root {
+    --bg: #f5f6fa;
+    --panel: #ffffff;
+    --text: #202124;
+    --muted: #666;
+    --border: #d7d9df;
+    --input: #ffffff;
+    --header: #edf0f5;
+    --cell: #ffffff;
+    --cell-hover: #e4edff;
+    --accent: #3867d6;
+    --accent-hover: #2853b5;
+    --selected: #dce8ff;
+    --positive: #dff4e4;
+    --negative: #ffe4e4;
+    --shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+body.dark {
+    --bg: #17191f;
+    --panel: #22252d;
+    --text: #f1f1f1;
+    --muted: #aaa;
+    --border: #414550;
+    --input: #2c303a;
+    --header: #303541;
+    --cell: #252a34;
+    --cell-hover: #39465e;
+    --accent: #7099ff;
+    --accent-hover: #8baaff;
+    --selected: #35496e;
+    --positive: #254b35;
+    --negative: #542e35;
+    --shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px;
+    font-family: Arial, Helvetica, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: background 0.2s, color 0.2s;
+}
+
+.container {
+    max-width: 1500px;
+    margin: auto;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.topbar h1 {
+    margin: 0;
+    font-size: 25px;
+}
+
+.topbar-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow);
+}
+
+.panel h2 {
+    font-size: 19px;
+    margin: 0 0 16px;
+}
+
+.panel h3 {
+    font-size: 16px;
+    margin: 0 0 12px;
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+input, textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+}
+
+textarea {
+    min-height: 100px;
+    resize: vertical;
+    font-family: Consolas, monospace;
+}
+
+input:focus, textarea:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.form-grid.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field {
+    min-width: 0;
+}
+
+.hint {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 5px;
+    line-height: 1.5;
+}
+
+button {
+    border: none;
+    border-radius: 6px;
+    padding: 10px 16px;
+    background: var(--accent);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover {
+    background: var(--accent-hover);
+}
+
+button.secondary {
+    background: var(--header);
+    color: var(--text);
+    border: 1px solid var(--border);
+}
+
+button.secondary:hover {
+    opacity: 0.8;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+}
+
+.status {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: pre-wrap;
+}
+
+.status.error {
+    color: #e05252;
+}
+
+.status.success {
+    color: #269653;
+}
+
+.score-summary {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+
+.score-item {
+    background: var(--header);
+    padding: 12px 16px;
+    border-radius: 7px;
+    min-width: 120px;
+}
+
+.score-item .value {
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 4px;
+}
+
+.muted {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.layer {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 18px;
+    overflow: hidden;
+}
+
+.layer-header {
+    padding: 13px 16px;
+    background: var(--header);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.layer-header h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.layer-description {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.layer-content {
+    padding: 12px;
+}
+
+.layer.collapsed .layer-content {
+    display: none;
+}
+
+.table-scroll {
+    width: 100%;
+    overflow: auto;
+    max-height: 650px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.dp-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    width: max-content;
+    min-width: 100%;
+}
+
+.dp-table th,
+.dp-table td {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    min-width: 62px;
+    height: 54px;
+    text-align: center;
+    padding: 4px;
+}
+
+.dp-table th {
+    background: var(--header);
+    font-weight: 600;
+    position: sticky;
+    z-index: 2;
+}
+
+.dp-table thead th {
+    top: 0;
+}
+
+.dp-table th:first-child {
+    left: 0;
+    z-index: 3;
+}
+
+.dp-table tbody th {
+    left: 0;
+}
+
+.dp-cell {
+    background: var(--cell);
+    cursor: pointer;
+    transition: background 0.1s;
+}
+
+.dp-cell:hover {
+    background: var(--cell-hover);
+}
+
+.dp-cell.selected {
+    background: var(--selected);
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.dp-cell.unreachable {
+    color: var(--muted);
+}
+
+.cell-score {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cell-pointer {
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 4px;
+    white-space: nowrap;
+}
+
+.traceback-result {
+    margin-top: 15px;
+    padding: 15px;
+    background: var(--header);
+    border-radius: 7px;
+    overflow-x: auto;
+}
+
+.traceback-result pre {
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre;
+    margin: 8px 0 0;
+    color: var(--text);
+}
+
+.traceback-meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 12px;
+}
+
+.legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend-box {
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    display: inline-block;
+}
+
+.loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+@media (max-width: 700px) {
+    body {
+        padding: 12px;
+    }
+
+    .form-grid,
+    .form-grid.three {
+        grid-template-columns: 1fr;
+    }
+
+    .panel {
+        padding: 14px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="topbar">
+        <div>
+            <h1>Affine Gap Alignment</h1>
+            <div class="muted">
+                Global, fitting, and local alignment with affine gap penalties
+            </div>
+        </div>
+
+        <div class="topbar-actions">
+            <a href="index.html">← Back to normal alignment</a>
+            <button class="secondary" id="themeButton" onclick="toggleTheme()">
+                Toggle theme
+            </button>
+        </div>
+    </div>
+
+    <!-- INPUTS -->
+    <section class="panel">
+
+        <h2>Alignment inputs</h2>
+
+        <div class="form-grid">
+
+            <div class="field">
+                <label for="short">Short sequence (V)</label>
+                <textarea id="short" placeholder="Enter short sequence">ACGT</textarea>
+            </div>
+
+            <div class="field">
+                <label for="reference">Reference sequence (W)</label>
+                <textarea id="reference" placeholder="Enter reference sequence">TTACGTA</textarea>
+            </div>
+
+        </div>
+
+        <div class="form-grid three" style="margin-top: 16px;">
+
+            <div class="field">
+                <label for="algorithm">Alignment algorithm</label>
+                <select id="algorithm">
+                    <option value="global">Global</option>
+                    <option value="fitting">Fitting</option>
+                    <option value="local">Local</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="gapOpen">Gap opening score</label>
+                <input type="number" id="gapOpen" value="-2" step="any">
+                <div class="hint">Score applied when a new gap begins.</div>
+            </div>
+
+            <div class="field">
+                <label for="gapExtend">Gap extension score</label>
+                <input type="number" id="gapExtend" value="-1" step="any">
+                <div class="hint">Score applied for each additional gap character.</div>
+            </div>
+
+        </div>
+
+        <div class="form-grid" style="margin-top: 16px;">
+
+            <div class="field">
+                <label for="sigma">Alphabet (sigma)</label>
+                <input type="text" id="sigma" value="ACGT">
+                <div class="hint">
+                    Enter the allowed characters without spaces. The gap character
+                    is handled separately.
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="scoring">Custom scoring matrix (optional JSON)</label>
+                <textarea id="scoring"
+                    placeholder='{"A":{"A":1,"C":-1,"G":-1,"T":-1}, ...}'></textarea>
+                <div class="hint">
+                    Leave blank to use the default match = 1, mismatch = -1 scoring.
+                    Gap scores are supplied separately above.
+                </div>
+            </div>
+
+        </div>
+
+        <div class="actions">
+            <button id="runButton" onclick="runAlignment()">
+                Run affine alignment
+            </button>
+
+            <button class="secondary" onclick="clearResults()">
+                Clear results
+            </button>
+        </div>
+
+        <div id="status" class="status"></div>
+
+    </section>
+
+    <!-- SUMMARY -->
+    <section class="panel" id="summaryPanel" style="display:none;">
+
+        <h2>Alignment summary</h2>
+
+        <div class="score-summary">
+
+            <div class="score-item">
+                <div class="muted">Algorithm</div>
+                <div class="value" id="summaryAlgorithm">-</div>
+            </div>
+
+            <div class="score-item">
+                <div class="muted">Optimal score</div>
+                <div class="value" id="summaryScore">-</div>
+            </div>
+
+            <div class="score-item">
+                <div class="muted">Optimal endpoints</div>
+                <div class="value" id="summaryEndpoints">-</div>
+            </div>
+
+        </div>
+
+        <h3>Optimal alignments</h3>
+        <div id="alignmentList"></div>
+
+    </section>
+
+    <!-- DP MATRICES -->
+    <section class="panel" id="matricesPanel" style="display:none;">
+
+        <h2>DP matrices and traceback</h2>
+
+        <p class="muted">
+            Each matrix represents one affine alignment state.
+            Click any reachable cell to inspect its traceback.
+            The selected cell and state are sent to the corresponding traceback endpoint.
+        </p>
+
+        <div class="legend">
+            <span>
+                <span class="legend-box" style="background:var(--selected)"></span>
+                Selected cell
+            </span>
+            <span>
+                <span class="legend-box" style="background:var(--cell-hover)"></span>
+                Hovered cell
+            </span>
+            <span>∞ = unreachable state</span>
+        </div>
+
+        <div id="layers"></div>
+
+    </section>
+
+    <!-- TRACEBACK -->
+    <section class="panel" id="tracebackPanel" style="display:none;">
+
+        <h2>Cell traceback</h2>
+
+        <div id="tracebackResult"></div>
+
+    </section>
+
+</div>
+
+
+<script>
+const API_BASE = "http://localhost:8080";
+
+let currentRequest = null;
+let currentResult = null;
+let selectedCell = null;
+
+
+// ============================================================
+// THEME
+// ============================================================
+
+function toggleTheme() {
+
+    document.body.classList.toggle("dark");
+
+    const isDark = document.body.classList.contains("dark");
+
+    localStorage.setItem(
+        "alignmentTheme",
+        isDark ? "dark" : "light"
+    );
+}
+
+function loadTheme() {
+
+    const theme = localStorage.getItem("alignmentTheme");
+
+    if (theme === "dark") {
+        document.body.classList.add("dark");
+    } else {
+        document.body.classList.remove("dark");
+    }
+}
+
+loadTheme();
+
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+function escapeHTML(value) {
+
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
+
+function setStatus(message, type = "") {
+
+    const element = document.getElementById("status");
+
+    element.textContent = message;
+    element.className = "status " + type;
+}
+
+
+function formatScore(value) {
+
+    if (value === null || value === undefined) {
+        return "−∞";
+    }
+
+    if (typeof value === "number" && !Number.isFinite(value)) {
+        return "−∞";
+    }
+
+    return Number.isInteger(value)
+        ? String(value)
+        : Number(value).toFixed(3);
+}
+
+
+function getStateDescription(state) {
+
+    const descriptions = {
+        M: "Match / mismatch (diagonal)",
+        X: "Gap in reference (UP)",
+        Y: "Gap in short sequence (LEFT)"
+    };
+
+    return descriptions[state];
+}
+
+
+function getEndpointPath(algorithm, traceback = false) {
+
+    if (traceback) {
+        return `/align/${algorithm}/affine/traceback`;
+    }
+
+    return `/align/${algorithm}/affine`;
+}
+
+
+// ============================================================
+// REQUEST BODY
+// ============================================================
+
+function getRequestBody() {
+
+    const short = document.getElementById("short").value.trim().toUpperCase();
+    const reference = document.getElementById("reference").value.trim().toUpperCase();
+
+    const algorithm = document.getElementById("algorithm").value;
+
+    const sigmaInput = document.getElementById("sigma").value
+        .toUpperCase()
+        .replace(/\s/g, "");
+
+    const gapOpen = Number(document.getElementById("gapOpen").value);
+    const gapExtend = Number(document.getElementById("gapExtend").value);
+
+    if (!short || !reference) {
+        throw new Error("Both sequences are required.");
+    }
+
+    if (!sigmaInput) {
+        throw new Error("Alphabet cannot be empty.");
+    }
+
+    if (!Number.isFinite(gapOpen) || !Number.isFinite(gapExtend)) {
+        throw new Error("Gap opening and extension scores must be valid numbers.");
+    }
+
+    const sigma = [...new Set(sigmaInput)];
+
+    let scoring = null;
+
+    const scoringText = document.getElementById("scoring").value.trim();
+
+    if (scoringText) {
+
+        try {
+            scoring = JSON.parse(scoringText);
+        } catch (error) {
+            throw new Error("Custom scoring matrix must be valid JSON.");
+        }
+    }
+
+    return {
+        short,
+        reference,
+        sigma,
+        scoring,
+        gap_open: gapOpen,
+        gap_extend: gapExtend
+    };
+}
+
+
+// ============================================================
+// RUN ALIGNMENT
+// ============================================================
+
+async function runAlignment() {
+
+    clearResults(false);
+
+    let body;
+
+    try {
+        body = getRequestBody();
+    } catch (error) {
+        setStatus(error.message, "error");
+        return;
+    }
+
+    const algorithm = document.getElementById("algorithm").value;
+
+    currentRequest = body;
+    selectedCell = null;
+
+    const button = document.getElementById("runButton");
+
+    button.disabled = true;
+    button.textContent = "Running...";
+
+    document.body.classList.add("loading");
+
+    setStatus("Computing affine alignment...");
+
+    const start = performance.now();
+
+    try {
+
+        const response = await fetch(
+            API_BASE + getEndpointPath(algorithm),
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(body)
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Alignment request failed.");
+        }
+
+        const elapsed = ((performance.now() - start) / 1000).toFixed(3);
+
+        currentResult = result;
+
+        displaySummary(result, algorithm);
+        displayMatrices(result, body);
+
+        setStatus(
+            `Alignment completed in ${elapsed} seconds.`,
+            "success"
+        );
+
+    } catch (error) {
+
+        setStatus(error.message, "error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Run affine alignment";
+
+        document.body.classList.remove("loading");
+    }
+}
+
+
+// ============================================================
+// SUMMARY
+// ============================================================
+
+function displaySummary(result, algorithm) {
+
+    document.getElementById("summaryPanel").style.display = "block";
+
+    document.getElementById("summaryAlgorithm").textContent =
+        algorithm.charAt(0).toUpperCase() + algorithm.slice(1);
+
+    document.getElementById("summaryScore").textContent =
+        formatScore(result.score);
+
+    const endpoints = result.end_positions || [];
+
+    document.getElementById("summaryEndpoints").textContent =
+        endpoints.length || (result.end_states || []).length || "-";
+
+    const alignmentList = document.getElementById("alignmentList");
+
+    alignmentList.innerHTML = "";
+
+    const alignments = result.alignments || [];
+
+    if (alignments.length === 0) {
+
+        alignmentList.textContent = "No alignments returned.";
+
+        return;
+    }
+
+    alignments.forEach((alignment, index) => {
+
+        const item = document.createElement("div");
+
+        item.className = "traceback-result";
+
+        const pre = document.createElement("pre");
+        pre.textContent = alignment;
+
+        const heading = document.createElement("div");
+        heading.className = "traceback-meta";
+        heading.textContent = `Alignment ${index + 1}`;
+
+        item.appendChild(heading);
+        item.appendChild(pre);
+
+        alignmentList.appendChild(item);
+    });
+}
+
+
+// ============================================================
+// DP MATRICES
+// ============================================================
+
+function displayMatrices(result, request) {
+
+    document.getElementById("matricesPanel").style.display = "block";
+
+    const layers = document.getElementById("layers");
+    layers.innerHTML = "";
+
+    const matrices = result.dp_matrices;
+    const pointers = result.pointers;
+
+    const states = ["M", "X", "Y"];
+
+    const descriptions = {
+        M: "Match / mismatch state: diagonal transition",
+        X: "Gap in reference state: consumes a character from V",
+        Y: "Gap in short sequence state: consumes a character from W"
+    };
+
+    states.forEach(state => {
+
+        const matrix = matrices[state];
+        const pointer = pointers[state];
+
+        const layer = document.createElement("div");
+        layer.className = "layer";
+
+        const header = document.createElement("div");
+        header.className = "layer-header";
+
+        const titleArea = document.createElement("div");
+
+        titleArea.innerHTML = `
+            <h3>${state} layer</h3>
+            <div class="layer-description">
+                ${descriptions[state]}
+            </div>
+        `;
+
+        const toggle = document.createElement("span");
+        toggle.textContent = "▼";
+
+        header.appendChild(titleArea);
+        header.appendChild(toggle);
+
+        header.addEventListener("click", () => {
+
+            layer.classList.toggle("collapsed");
+
+            toggle.textContent = layer.classList.contains("collapsed")
+                ? "▶"
+                : "▼";
+        });
+
+        const content = document.createElement("div");
+        content.className = "layer-content";
+
+        const scroll = document.createElement("div");
+        scroll.className = "table-scroll";
+
+        const table = buildMatrixTable(
+            matrix,
+            pointer,
+            request.short,
+            request.reference,
+            state
+        );
+
+        scroll.appendChild(table);
+        content.appendChild(scroll);
+
+        layer.appendChild(header);
+        layer.appendChild(content);
+
+        layers.appendChild(layer);
+    });
+}
+
+
+// ============================================================
+// BUILD MATRIX TABLE
+// ============================================================
+
+function buildMatrixTable(
+    matrix,
+    pointers,
+    short,
+    reference,
+    state
+) {
+
+    const table = document.createElement("table");
+    table.className = "dp-table";
+
+    const m = short.length;
+    const n = reference.length;
+
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+
+    const corner = document.createElement("th");
+    corner.textContent = "i / j";
+    headerRow.appendChild(corner);
+
+    // Column headers
+    for (let j = 0; j <= n; j++) {
+
+        const th = document.createElement("th");
+
+        const character = j === 0 ? "–" : reference[j - 1];
+
+        th.innerHTML = `${j}<br>${escapeHTML(character)}`;
+
+        headerRow.appendChild(th);
+    }
+
+    thead.appendChild(headerRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+
+    for (let i = 0; i <= m; i++) {
+
+        const row = document.createElement("tr");
+
+        const rowHeader = document.createElement("th");
+
+        const character = i === 0 ? "–" : short[i - 1];
+
+        rowHeader.innerHTML = `${i}<br>${escapeHTML(character)}`;
+
+        row.appendChild(rowHeader);
+
+        for (let j = 0; j <= n; j++) {
+
+            const td = document.createElement("td");
+
+            td.className = "dp-cell";
+
+            const value = matrix[i][j];
+
+            const predecessor = pointers[i]?.[j] || [];
+
+            const reachable = value !== null && value !== undefined;
+
+            if (!reachable) {
+                td.classList.add("unreachable");
+            }
+
+            const score = document.createElement("div");
+            score.className = "cell-score";
+            score.textContent = formatScore(value);
+
+            const pointer = document.createElement("div");
+            pointer.className = "cell-pointer";
+
+            pointer.textContent = predecessor.length
+                ? predecessor.join(",")
+                : "—";
+
+            td.appendChild(score);
+            td.appendChild(pointer);
+
+            td.title =
+                `State: ${state}\n` +
+                `Cell: (${i}, ${j})\n` +
+                `Score: ${formatScore(value)}\n` +
+                `Predecessor states: ${predecessor.join(", ") || "None"}\n` +
+                `Click to traceback`;
+
+            if (reachable) {
+
+                td.addEventListener("click", () => {
+
+                    selectCell(td, i, j, state);
+
+                });
+
+            } else {
+
+                td.style.cursor = "not-allowed";
+            }
+
+            row.appendChild(td);
+        }
+
+        tbody.appendChild(row);
+    }
+
+    table.appendChild(tbody);
+
+    return table;
+}
+
+
+// ============================================================
+// SELECT CELL
+// ============================================================
+
+function selectCell(element, i, j, state) {
+
+    if (!currentRequest) {
+        return;
+    }
+
+    // Remove previous selection
+    document.querySelectorAll(".dp-cell.selected").forEach(cell => {
+        cell.classList.remove("selected");
+    });
+
+    element.classList.add("selected");
+
+    selectedCell = { i, j, state };
+
+    requestTraceback(i, j, state);
+}
+
+
+// ============================================================
+// TRACEBACK REQUEST
+// ============================================================
+
+async function requestTraceback(i, j, state) {
+
+    const algorithm = document.getElementById("algorithm").value;
+
+    const body = {
+        ...currentRequest,
+        i,
+        j,
+        state
+    };
+
+    const panel = document.getElementById("tracebackPanel");
+
+    const resultDiv = document.getElementById("tracebackResult");
+
+    panel.style.display = "block";
+
+    resultDiv.textContent = "Computing traceback...";
+
+    panel.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+    try {
+
+        const response = await fetch(
+            API_BASE + getEndpointPath(algorithm, true),
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(body)
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Traceback request failed.");
+        }
+
+        displayTraceback(result, state);
+
+    } catch (error) {
+
+        resultDiv.textContent = error.message;
+    }
+}
+
+
+// ============================================================
+// DISPLAY TRACEBACK
+// ============================================================
+
+function displayTraceback(result, state) {
+
+    const resultDiv = document.getElementById("tracebackResult");
+
+    resultDiv.innerHTML = "";
+
+    const meta = document.createElement("div");
+    meta.className = "traceback-meta";
+
+    meta.textContent =
+        `Algorithm: ${result.algorithm} | ` +
+        `Cell: (${result.i}, ${result.j}) | ` +
+        `State: ${state} (${getStateDescription(state)}) | ` +
+        `Score: ${formatScore(result.score)}`;
+
+    resultDiv.appendChild(meta);
+
+    const alignments = result.alignments || [];
+
+    if (alignments.length === 0) {
+
+        const message = document.createElement("p");
+        message.textContent = "No traceback alignment found.";
+
+        resultDiv.appendChild(message);
+
+        return;
+    }
+
+    alignments.forEach((alignment, index) => {
+
+        const item = document.createElement("div");
+        item.className = "traceback-result";
+
+        const heading = document.createElement("div");
+        heading.className = "traceback-meta";
+        heading.textContent = `Traceback ${index + 1}`;
+
+        const pre = document.createElement("pre");
+        pre.textContent = alignment;
+
+        item.appendChild(heading);
+        item.appendChild(pre);
+
+        resultDiv.appendChild(item);
+    });
+}
+
+
+// ============================================================
+// CLEAR
+// ============================================================
+
+function clearResults(resetStatus = true) {
+
+    currentResult = null;
+    currentRequest = null;
+    selectedCell = null;
+
+    document.getElementById("summaryPanel").style.display = "none";
+    document.getElementById("matricesPanel").style.display = "none";
+    document.getElementById("tracebackPanel").style.display = "none";
+
+    document.getElementById("layers").innerHTML = "";
+    document.getElementById("alignmentList").innerHTML = "";
+    document.getElementById("tracebackResult").innerHTML = "";
+
+    if (resetStatus) {
+        setStatus("");
+    }
+}
+
+</script>
+
+</body>
+</html>

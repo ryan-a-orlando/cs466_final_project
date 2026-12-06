@@ -1,4 +1,5 @@
 from alignment import get_default_scoring, global_align, fitting_align, local_align
+from alignment import global_align_affine, fitting_align_affine, local_align_affine
 from config import UP, LEFT, TOPLEFT, ORIGIN, HOST, PORT
 from plot_local_fasta import plot_optimal_local_traceback
 from read_fasta import read_sequence
@@ -83,6 +84,16 @@ class fasta_alignment_req(BaseModel):
     read2: str
     sigma: list[str] | None = None
     scoring: dict | None = None
+
+class affine_alignment_req(alignment_req):
+    gap_open: float
+    gap_extend: float
+
+
+class affine_traceback_req(traceback_req):
+    gap_open: float
+    gap_extend: float
+    state: str
 
 #==========================================
 #           UTILS
@@ -388,6 +399,265 @@ async def local_traceback(req: traceback_req):
         "i": i,
         "j": j,
         "score": M[i][j],
+        "alignments": alignments
+    }
+
+#==========================================
+#           GLOBAL AFFINE
+#==========================================
+
+@app.post("/align/global/affine")
+async def get_global_affine(req: affine_alignment_req | None = None):
+
+    if req is None:
+        raise HTTPException(
+            status_code=400,
+            detail="No body sent"
+        )
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    score, alignments, matrices, pointers, end_states = global_align_affine(
+        v=V,
+        w=W,
+        delta=delta,
+        gap_open=req.gap_open,
+        gap_extend=req.gap_extend
+    )
+
+    return {
+        "algorithm": "global_affine",
+        "short": V,
+        "reference": W,
+        "score": score,
+        "alignments": alignments,
+        "end_states": end_states,
+        "pointers": pointers,
+        "dp_matrices": utils.json_safe_matrices(matrices)
+    }
+
+
+#==========================================
+
+@app.post("/align/global/affine/traceback")
+async def global_affine_traceback(req: affine_traceback_req):
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    i, j, state = req.i, req.j, req.state
+
+    utils.validate_affine_state(state)
+
+    if not (0 <= i <= len(V) and 0 <= j <= len(W)):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid traceback coordinates"
+        )
+
+    score, _, matrices, pointers, _ = global_align_affine(
+        V, W, delta,
+        req.gap_open,
+        req.gap_extend
+    )
+
+    cell_score = matrices[state][i][j]
+
+    if cell_score == float("-inf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot traceback from an unreachable DP state"
+        )
+
+    alignments = utils.traceback_gap_affine_from_cell(
+        V, W,
+        matrices, pointers,
+        i, j, state,
+        mode="global"
+    )
+
+    return {
+        "algorithm": "global_affine",
+        "i": i,
+        "j": j,
+        "state": state,
+        "score": cell_score,
+        "alignments": alignments
+    }
+
+#==========================================
+#           FITTING AFFINE
+#==========================================
+
+@app.post("/align/fitting/affine")
+async def get_fitting_affine(req: affine_alignment_req | None = None):
+
+    if req is None:
+        raise HTTPException(
+            status_code=400,
+            detail="No body sent"
+        )
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    score, alignments, matrices, pointers, end_positions = \
+        fitting_align_affine(
+            v=V,
+            w=W,
+            delta=delta,
+            gap_open=req.gap_open,
+            gap_extend=req.gap_extend
+        )
+
+    optimal_j = sorted(set(
+        j for i, j, state in end_positions
+    ))
+
+    return {
+        "algorithm": "fitting_affine",
+        "short": V,
+        "reference": W,
+        "score": score,
+        "optimal_j": optimal_j,
+        "end_positions": [
+            {"i": i, "j": j, "state": state}
+            for i, j, state in end_positions
+        ],
+        "alignments": alignments,
+        "pointers": pointers,
+        "dp_matrices": utils.json_safe_matrices(matrices)
+    }
+
+
+#==========================================
+
+@app.post("/align/fitting/affine/traceback")
+async def fitting_affine_traceback(req: affine_traceback_req):
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    i, j, state = req.i, req.j, req.state
+
+    utils.validate_affine_state(state)
+
+    if i != len(V) or not (0 <= j <= len(W)):
+        raise HTTPException(
+            status_code=400,
+            detail="Fitting traceback must start from a cell in the last row"
+        )
+
+    score, _, matrices, pointers, _ = fitting_align_affine(
+        V, W, delta,
+        req.gap_open,
+        req.gap_extend
+    )
+
+    cell_score = matrices[state][i][j]
+
+    if cell_score == float("-inf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot traceback from an unreachable DP state"
+        )
+
+    alignments = utils.traceback_gap_affine_from_cell(
+        V, W,
+        matrices, pointers,
+        i, j, state,
+        mode="fitting"
+    )
+
+    return {
+        "algorithm": "fitting_affine",
+        "i": i,
+        "j": j,
+        "state": state,
+        "score": cell_score,
+        "alignments": alignments
+    }
+
+#==========================================
+#           LOCAL AFFINE
+#==========================================
+
+@app.post("/align/local/affine")
+async def get_local_affine(req: affine_alignment_req | None = None):
+
+    if req is None:
+        raise HTTPException(
+            status_code=400,
+            detail="No body sent"
+        )
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    score, alignments, matrices, pointers, end_positions = \
+        local_align_affine(
+            v=V,
+            w=W,
+            delta=delta,
+            gap_open=req.gap_open,
+            gap_extend=req.gap_extend
+        )
+
+    return {
+        "algorithm": "local_affine",
+        "short": V,
+        "reference": W,
+        "score": score,
+        "end_positions": [
+            {"i": i, "j": j, "state": state}
+            for i, j, state in end_positions
+        ],
+        "alignments": alignments,
+        "pointers": pointers,
+        "dp_matrices": utils.json_safe_matrices(matrices)
+    }
+
+
+#==========================================
+
+@app.post("/align/local/affine/traceback")
+async def local_affine_traceback(req: affine_traceback_req):
+
+    V, W, delta = utils.prepare_affine_input(req)
+
+    i, j, state = req.i, req.j, req.state
+
+    utils.validate_affine_state(state)
+
+    if not (0 <= i <= len(V) and 0 <= j <= len(W)):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid traceback coordinates"
+        )
+
+    score, _, matrices, pointers, _ = local_align_affine(
+        V, W, delta,
+        req.gap_open,
+        req.gap_extend
+    )
+
+    cell_score = matrices[state][i][j]
+
+    if cell_score <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot traceback from a zero-score cell"
+        )
+
+    alignments = utils.traceback_gap_affine_from_cell(
+        V, W,
+        matrices, pointers,
+        i, j, state,
+        mode="local"
+    )
+
+    return {
+        "algorithm": "local_affine",
+        "i": i,
+        "j": j,
+        "state": state,
+        "score": cell_score,
         "alignments": alignments
     }
 
