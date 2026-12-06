@@ -1,5 +1,7 @@
 from alignment import get_default_scoring, global_align, fitting_align, local_align
 from config import UP, LEFT, TOPLEFT, ORIGIN, HOST, PORT
+from plot_local_fasta import plot_optimal_local_traceback
+from read_fasta import read_sequence
 import utils
 
 from pydantic import BaseModel
@@ -7,6 +9,10 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
+
+import io
+import base64
+import matplotlib.pyplot as plt
 
 app = FastAPI()
 
@@ -69,6 +75,12 @@ class traceback_req(BaseModel):
     reference: str
     i: int
     j: int
+    sigma: list[str] | None = None
+    scoring: dict | None = None
+
+class fasta_alignment_req(BaseModel):
+    read1: str
+    read2: str
     sigma: list[str] | None = None
     scoring: dict | None = None
 
@@ -284,7 +296,7 @@ async def fitting_traceback(req: traceback_req):
     
 
 #==========================================
-#           local
+#           LOCAL
 #==========================================
 
 @app.post("/align/local")
@@ -380,6 +392,75 @@ async def local_traceback(req: traceback_req):
     }
 
 #==========================================
+#           LOCAL - FASTA
+#==========================================
+
+@app.post("/align/local/fasta")
+def local_fasta_alignment(req: fasta_alignment_req):
+
+    try:
+        # Retrieve sequences
+        V = read_sequence(req.read1)
+        W = read_sequence(req.read2)
+
+        # Prepare scoring
+        keys = req.sigma if req.sigma is not None else utils.keys
+        delta = (
+            req.scoring
+            if req.scoring is not None
+            else utils.get_default_scoring(list_of_chars=list(keys))
+        )
+
+        # Validate sequences
+        if not utils.has_valid_chars(V, chars=keys) or \
+           not utils.has_valid_chars(W, chars=keys):
+            raise HTTPException(
+                status_code=400,
+                detail="Sequences contain invalid characters"
+            )
+
+        # Perform local alignment
+        score, alignments, pointers, init_positions, M = local_align(
+            V, W, delta
+        )
+
+        # Plot only the optimal traceback path(s)
+        fig = plot_optimal_local_traceback(
+            V, W, M, pointers, init_positions
+        )
+
+        # Save image in memory
+        buffer = io.BytesIO()
+        fig.savefig(
+            buffer,
+            format="png",
+            bbox_inches="tight",
+            dpi=150
+        )
+        plt.close(fig)
+
+        buffer.seek(0)
+
+        # Encode image
+        image_base64 = base64.b64encode(
+            buffer.getvalue()
+        ).decode("utf-8")
+
+        return {
+            "score": score,
+            "image": image_base64
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
+
+#==========================================
 
 if __name__ == "__main__":
     uvicorn.run(
@@ -387,4 +468,5 @@ if __name__ == "__main__":
         host=HOST,
         port=PORT,
         reload=True
+        # workers=2,
     )

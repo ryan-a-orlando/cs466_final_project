@@ -1,0 +1,409 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FASTA Local Alignment</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --surface: #ffffff;
+            --text: #212529;
+            --muted: #6c757d;
+            --border: #dee2e6;
+        }
+
+        body.dark {
+            --bg: #17191c;
+            --surface: #22262a;
+            --text: #f1f3f5;
+            --muted: #adb5bd;
+            --border: #495057;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            transition: background 0.2s, color 0.2s;
+        }
+
+        .main-container {
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .form-control {
+            background: var(--bg);
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .form-control:focus {
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .form-control::placeholder {
+            color: var(--muted);
+        }
+
+        .form-label,
+        h1, h2, h3, h4 {
+            color: var(--text);
+        }
+
+        .text-muted {
+            color: var(--muted) !important;
+        }
+
+        #resultImage {
+            display: none;
+            max-width: 100%;
+            height: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-top: 16px;
+        }
+
+        #resultSection {
+            display: none;
+        }
+
+        #errorMessage {
+            display: none;
+        }
+
+        .score-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .theme-button {
+            min-width: 75px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="main-container">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="mb-1">FASTA Local Alignment</h1>
+            <p class="text-muted mb-0">
+                Compare two nucleotide sequences retrieved from NCBI.
+            </p>
+        </div>
+
+        <a
+            href="index.html"
+            class="btn btn-outline-primary"
+        >
+            ← Back to Alignment
+        </a>
+
+        <button
+            id="themeButton"
+            class="btn btn-outline-secondary theme-button"
+            onclick="toggleTheme()"
+        >
+            Dark
+        </button>
+    </div>
+
+    <!-- Input section -->
+    <div class="panel">
+
+        <h4 class="mb-3">Sequence inputs</h4>
+
+        <div class="mb-3">
+            <label for="read1" class="form-label">
+                First read (NCBI accession ID or URL)
+            </label>
+
+            <input
+                type="text"
+                class="form-control"
+                id="read1"
+                placeholder="e.g. NM_000546"
+            >
+        </div>
+
+        <div class="mb-3">
+            <label for="read2" class="form-label">
+                Second read (NCBI accession ID or URL)
+            </label>
+
+            <input
+                type="text"
+                class="form-control"
+                id="read2"
+                placeholder="e.g. NM_001126112"
+            >
+        </div>
+
+        <div class="d-flex gap-2 align-items-center">
+            <button
+                id="alignButton"
+                class="btn btn-primary"
+                onclick="runAlignment()"
+            >
+                Run local alignment
+            </button>
+
+            <button
+                class="btn btn-outline-secondary"
+                onclick="clearInputs()"
+            >
+                Clear
+            </button>
+
+            <span
+                id="loadingText"
+                class="text-muted"
+                style="display:none;"
+            >
+                Retrieving sequences and calculating alignment...
+            </span>
+        </div>
+
+        <div
+            id="errorMessage"
+            class="alert alert-danger mt-3 mb-0"
+        ></div>
+
+    </div>
+
+    <!-- Results section -->
+    <div id="resultSection">
+
+        <div class="panel">
+
+            <h4 class="mb-3">Alignment result</h4>
+
+            <div class="mb-3">
+                <div class="text-muted">Optimal local alignment score</div>
+                <div id="scoreValue" class="score-value">-</div>
+            </div>
+
+            <hr>
+
+            <h5 class="mb-2">Optimal traceback plot</h5>
+
+            <p class="text-muted">
+                The plot shows the optimal local alignment traceback path(s)
+                between the two retrieved sequences.
+            </p>
+
+            <img
+                id="resultImage"
+                alt="Optimal local alignment traceback plot"
+            >
+
+            <div class="mt-3">
+                <button
+                    class="btn btn-outline-primary"
+                    onclick="downloadImage()"
+                >
+                    Download plot
+                </button>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const BASE_URL = "http://localhost:8080";
+
+    // --------------------------------------------------
+    // Theme
+    // --------------------------------------------------
+
+    function applyTheme(theme) {
+        document.body.classList.toggle("dark", theme === "dark");
+
+        document.getElementById("themeButton").textContent =
+            theme === "dark" ? "Light" : "Dark";
+
+        localStorage.setItem("alignmentTheme", theme);
+    }
+
+    function toggleTheme() {
+        const currentTheme =
+            document.body.classList.contains("dark") ? "dark" : "light";
+
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+    }
+
+    applyTheme(localStorage.getItem("alignmentTheme") || "light");
+
+
+    // --------------------------------------------------
+    // Alignment
+    // --------------------------------------------------
+
+    async function runAlignment() {
+
+        const read1 = document.getElementById("read1").value.trim();
+        const read2 = document.getElementById("read2").value.trim();
+
+        const button = document.getElementById("alignButton");
+        const loading = document.getElementById("loadingText");
+        const error = document.getElementById("errorMessage");
+        const resultSection = document.getElementById("resultSection");
+
+        error.style.display = "none";
+        resultSection.style.display = "none";
+
+        if (!read1 || !read2) {
+            showError("Please provide both sequence accession IDs or URLs.");
+            return;
+        }
+
+        button.disabled = true;
+        loading.style.display = "inline";
+
+        try {
+
+            const response = await fetch(
+                `${BASE_URL}/align/local/fasta`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        read1: read1,
+                        read2: read2
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || `Request failed (${response.status})`
+                );
+            }
+
+            if (data.score === undefined || !data.image) {
+                throw new Error("The server returned an incomplete result.");
+            }
+
+            // Display score
+            document.getElementById("scoreValue").textContent =
+                data.score;
+
+            // Display image
+            const image = document.getElementById("resultImage");
+
+            image.src = `data:image/png;base64,${data.image}`;
+            image.style.display = "block";
+
+            resultSection.style.display = "block";
+
+        } catch (err) {
+
+            showError(err.message || "An error occurred during alignment.");
+
+        } finally {
+
+            button.disabled = false;
+            loading.style.display = "none";
+
+        }
+    }
+
+
+    // --------------------------------------------------
+    // Error handling
+    // --------------------------------------------------
+
+    function showError(message) {
+        const error = document.getElementById("errorMessage");
+
+        error.textContent = message;
+        error.style.display = "block";
+    }
+
+
+    // --------------------------------------------------
+    // Clear inputs and results
+    // --------------------------------------------------
+
+    function clearInputs() {
+
+        document.getElementById("read1").value = "";
+        document.getElementById("read2").value = "";
+
+        document.getElementById("resultSection").style.display = "none";
+        document.getElementById("errorMessage").style.display = "none";
+
+        const image = document.getElementById("resultImage");
+        image.src = "";
+        image.style.display = "none";
+
+        document.getElementById("scoreValue").textContent = "-";
+    }
+
+
+    // --------------------------------------------------
+    // Download plot
+    // --------------------------------------------------
+
+    function downloadImage() {
+
+        const image = document.getElementById("resultImage");
+
+        if (!image.src) {
+            return;
+        }
+
+        const link = document.createElement("a");
+
+        link.href = image.src;
+        link.download = "local_alignment_traceback.png";
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+
+
+    // --------------------------------------------------
+    // Enter key support
+    // --------------------------------------------------
+
+    document.querySelectorAll("#read1, #read2").forEach(input => {
+        input.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                runAlignment();
+            }
+        });
+    });
+
+</script>
+
+</body>
+</html>
